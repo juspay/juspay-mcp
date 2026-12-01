@@ -4,8 +4,16 @@ on:
     branches:
       - main
   pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
+    name: checks
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -17,10 +25,12 @@ jobs:
           - runner: macos-latest
             system: aarch64-darwin
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: "Install Nix"
-        uses: DeterminateSystems/nix-installer-action@main
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
       - name: Check flake
         env:
           NIX_CONFIG: |
@@ -31,9 +41,10 @@ jobs:
         env:
           NIX_CONFIG: |
             access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+          SYSTEM: ${{ matrix.system }}
         run: |
           # Keep this list in sync with the packages/devShells defined under ./nix.
-          system="${{ matrix.system }}"
+          system="${SYSTEM}"
           nix build --accept-flake-config --print-build-logs --no-link \
             ".#packages.${system}.default" \
             ".#packages.${system}.stdio" \
