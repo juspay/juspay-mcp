@@ -5,12 +5,23 @@ on:
     tags:
       - "v*"
 
+permissions: {}
+
+# Never cancel a release that is already running
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 # Global environment variables available to all jobs
 env:
   CI_SCRIPTS_PATH: ./.github/workflows/scripts/ci-helpers.sh
 
 jobs:
   build-and-push:
+    name: build-and-push
+    environment: dockerhub-release
+    permissions:
+      contents: read
     strategy:
       matrix:
         include:
@@ -27,16 +38,20 @@ jobs:
     env:
       IMAGE_MCP: ${{ secrets.DOCKERHUB_NAMESPACE }}/juspay-mcp
       IMAGE_DASHBOARD: ${{ secrets.DOCKERHUB_NAMESPACE }}/juspay-dashboard-mcp
+      TAG_SUFFIX: ${{ matrix.tag_suffix }}
+      SYSTEM: ${{ matrix.system }}
 
     steps:
       - name: 📦 Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
       - name: 🔐 Log in to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
@@ -49,9 +64,9 @@ jobs:
             "juspay-mcp" \
             "$IMAGE_MCP" \
             "" \
-            "${{ github.ref_name }}" \
-            "${{ matrix.tag_suffix }}" \
-            "${{ matrix.system }}"
+            "$GITHUB_REF_NAME" \
+            "$TAG_SUFFIX" \
+            "$SYSTEM"
 
       - name: 🛠️ Build & Push juspay-mcp (SSE)
         run: |
@@ -61,9 +76,9 @@ jobs:
             "juspay-mcp-sse" \
             "$IMAGE_MCP" \
             "sse-" \
-            "${{ github.ref_name }}" \
-            "${{ matrix.tag_suffix }}" \
-            "${{ matrix.system }}"
+            "$GITHUB_REF_NAME" \
+            "$TAG_SUFFIX" \
+            "$SYSTEM"
 
       - name: 🛠️ Build & Push juspay-dashboard-mcp
         run: |
@@ -73,9 +88,9 @@ jobs:
             "juspay-dashboard-mcp" \
             "$IMAGE_DASHBOARD" \
             "" \
-            "${{ github.ref_name }}" \
-            "${{ matrix.tag_suffix }}" \
-            "${{ matrix.system }}"
+            "$GITHUB_REF_NAME" \
+            "$TAG_SUFFIX" \
+            "$SYSTEM"
 
       - name: 🛠️ Build & Push juspay-dashboard-mcp (SSE)
         run: |
@@ -85,12 +100,16 @@ jobs:
             "juspay-dashboard-mcp-sse" \
             "$IMAGE_DASHBOARD" \
             "sse-" \
-            "${{ github.ref_name }}" \
-            "${{ matrix.tag_suffix }}" \
-            "${{ matrix.system }}"
+            "$GITHUB_REF_NAME" \
+            "$TAG_SUFFIX" \
+            "$SYSTEM"
 
   manifest:
+    name: manifest
     needs: build-and-push
+    environment: dockerhub-release
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     env:
       IMAGE_MCP: ${{ secrets.DOCKERHUB_NAMESPACE }}/juspay-mcp
@@ -98,10 +117,12 @@ jobs:
 
     steps:
       - name: 📦 Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: 🔐 Log in to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
@@ -113,7 +134,7 @@ jobs:
             "$IMAGE_MCP" \
             "latest" \
             "" \
-            "${{ github.ref_name }}"
+            "$GITHUB_REF_NAME"
 
       - name: 🏗️ Create manifest for juspay-mcp (sse-latest)
         run: |
@@ -122,7 +143,7 @@ jobs:
             "$IMAGE_MCP" \
             "sse-latest" \
             "sse-" \
-            "${{ github.ref_name }}"
+            "$GITHUB_REF_NAME"
 
       - name: 🏗️ Create manifest for juspay-dashboard-mcp (latest)
         run: |
@@ -131,7 +152,7 @@ jobs:
             "$IMAGE_DASHBOARD" \
             "latest" \
             "" \
-            "${{ github.ref_name }}"
+            "$GITHUB_REF_NAME"
 
       - name: 🏗️ Create manifest for juspay-dashboard-mcp (sse-latest)
         run: |
@@ -140,4 +161,4 @@ jobs:
             "$IMAGE_DASHBOARD" \
             "sse-latest" \
             "sse-" \
-            "${{ github.ref_name }}"
+            "$GITHUB_REF_NAME"
