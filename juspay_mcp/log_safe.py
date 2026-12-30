@@ -6,30 +6,25 @@
 
 """Helpers for writing log lines that never carry tokens, IDs or PII."""
 
+import importlib.util
 import json
+import logging
+import os
 import re
+import traceback
 from urllib.parse import urlparse
 
 import httpx
 
-_HAS_DIGIT = re.compile(r"\d")
-_VERSION = re.compile(r"v\d+")
-
 
 def safe_url(url) -> str:
-    """Return ``host/path`` for logging.
+    """Return only the host of a URL, for logging.
 
-    The query string, fragment and credentials are dropped, and any path
-    segment containing a digit (order ids, customer ids, mga ids...) is
-    replaced with ``{id}``.
+    Paths, query strings and embedded credentials can carry IDs or tokens, so
+    none of them are kept.
     """
     try:
-        parsed = urlparse(str(url))
-        segments = [
-            "{id}" if _HAS_DIGIT.search(seg) and not _VERSION.fullmatch(seg) else seg
-            for seg in parsed.path.split("/")
-        ]
-        return f"{parsed.hostname or ''}{'/'.join(segments)}"
+        return urlparse(str(url)).hostname or "[unknown-host]"
     except Exception:
         return "[unparseable-url]"
 
@@ -43,6 +38,51 @@ def safe_exc(exc: BaseException) -> str:
     if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None:
         return f"{type(exc).__name__}(status={exc.response.status_code})"
     return type(exc).__name__
+
+
+def safe_validation_error(exc: BaseException) -> str:
+    """Field names and error types of a validation failure, never the values."""
+    if not callable(getattr(exc, "errors", None)):
+        return type(exc).__name__
+    return "; ".join(
+        f"{'.'.join(map(str, error['loc'])) or 'payload'}: {error['type']}"
+        for error in exc.errors()
+    )
+
+
+# Libraries whose log messages can carry request data or exception text.
+_REDACTED_LIBRARIES = tuple(
+    importlib.util.find_spec(name).submodule_search_locations[0] + os.sep
+    for name in ("mcp", "httpx", "httpcore", "asyncio")
+)
+
+
+def install_safe_logging() -> None:
+    """Strip data from every log record, including ones libraries write.
+
+    A record factory applies to all loggers and handlers, however and whenever
+    they are configured. Library messages are replaced with their origin, and
+    tracebacks are reduced to the exception class and the code locations.
+    """
+    make_record = logging.getLogRecordFactory()
+
+    def factory(*args, **kwargs):
+        record = make_record(*args, **kwargs)
+        if record.pathname.startswith(_REDACTED_LIBRARIES):
+            record.msg = f"{record.levelname} in {record.module}.{record.funcName} (details withheld)"
+            record.args = ()
+        if record.exc_info and record.exc_info[0]:
+            exc_type, _, tb = record.exc_info
+            frames = " <- ".join(
+                f"{os.path.basename(f.filename)}:{f.lineno} {f.name}"
+                for f in reversed(traceback.extract_tb(tb)[-5:])
+            )
+            record.msg = f"{record.getMessage().strip()} [{exc_type.__name__} at {frames}]"
+            record.args = ()
+            record.exc_info = None
+        return record
+
+    logging.setLogRecordFactory(factory)
 
 
 # Upstream error bodies are shown to the model, and
@@ -134,7 +174,7 @@ def safe_tool_error(exc: BaseException) -> str:
     """Error text that is safe to return to the model.
 
     Keeps the message useful (validation errors, redacted upstream error bodies)
-    but replaces URLs with ``host/path`` (query strings and ids dropped), masks
+    but cuts URLs down to their host, masks
     inline credentials, and caps the length.
     """
     try:

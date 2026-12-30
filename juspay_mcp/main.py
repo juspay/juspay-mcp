@@ -26,6 +26,7 @@ from starlette.requests import Request
 
 from mcp.server.sse import SseServerTransport
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.server.transport_security import TransportSecuritySettings
 
 from juspay_mcp.auth.header_creds import extract_header_credentials
 
@@ -74,13 +75,30 @@ elif JUSPAY_MCP_TYPE in AI_STUDIO_MCP_TYPES:
         "pp_ai_studio_api_key": "PP_AI_STUDIO_API_KEY",
         "pp_ai_studio_token": "PP_AI_STUDIO_TOKEN",
         "dashboard_token": "JUSPAY_WEB_LOGIN_TOKEN",
-        "api_key": "JUSPAY_API_KEY",
     }
 else:
     REQUIRED_HEADER_CREDENTIALS = {"api_key": "JUSPAY_API_KEY"}
 
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 ALLOW_ENV_CREDENTIALS_ENV = "JUSPAY_MCP_ALLOW_ENV_CREDENTIALS"
+ALLOWED_HOSTS_ENV = "JUSPAY_MCP_ALLOWED_HOSTS"
+ALLOWED_ORIGINS_ENV = "JUSPAY_MCP_ALLOWED_ORIGINS"
+
+
+def transport_security_settings() -> TransportSecuritySettings | None:
+    """Host/Origin checks against DNS rebinding, on when allowed hosts are set."""
+
+    def values(name):
+        return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
+
+    hosts = values(ALLOWED_HOSTS_ENV)
+    if not hosts:
+        return None
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=hosts,
+        allowed_origins=values(ALLOWED_ORIGINS_ENV),
+    )
 
 
 class JuspayHeaderAuthMiddleware(BaseHTTPMiddleware):
@@ -98,8 +116,13 @@ class JuspayHeaderAuthMiddleware(BaseHTTPMiddleware):
 
     @staticmethod
     def _is_loopback_name(value) -> bool:
+        # urlparse silently drops tabs and newlines and reads "a@b" as host "b",
+        # so refuse anything that is not a plain host or origin first.
+        if any(c <= " " or c in "@#?\\\x7f" for c in value):
+            return False
         try:
-            return (urlparse(value).hostname or "") in LOOPBACK_HOSTS
+            parsed = urlparse(value)
+            return not parsed.path and (parsed.hostname or "") in LOOPBACK_HOSTS
         except ValueError:
             return False
 
@@ -137,7 +160,7 @@ class JuspayHeaderAuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         expected = " or ".join(REQUIRED_HEADER_CREDENTIALS.values())
-        logger.warning("Rejected unauthenticated request to %s", path)
+        logger.warning("Rejected unauthenticated request")
         return JSONResponse(
             {
                 "jsonrpc": "2.0",
@@ -196,14 +219,20 @@ def main(host: str, port: int, mode: str):
         "Required header (one of): %s", ", ".join(REQUIRED_HEADER_CREDENTIALS.values())
     )
 
+    security_settings = transport_security_settings()
+    if security_settings is None and host not in LOOPBACK_HOSTS:
+        logger.warning(
+            "%s is not set: Host and Origin headers are not checked.", ALLOWED_HOSTS_ENV
+        )
+
     if JUSPAY_MCP_TYPE == "DASHBOARD":
-        sse_transport_handler = SseServerTransport(dashboard_message_path)
-        docs_sse_transport_handler = SseServerTransport(docs_message_path)
+        sse_transport_handler = SseServerTransport(dashboard_message_path, security_settings=security_settings)
+        docs_sse_transport_handler = SseServerTransport(docs_message_path, security_settings=security_settings)
     elif JUSPAY_MCP_TYPE in AI_STUDIO_MCP_TYPES:
-        sse_transport_handler = SseServerTransport(ai_studio_message_path)
-        docs_sse_transport_handler = SseServerTransport(docs_message_path)
+        sse_transport_handler = SseServerTransport(ai_studio_message_path, security_settings=security_settings)
+        docs_sse_transport_handler = SseServerTransport(docs_message_path, security_settings=security_settings)
     else:
-        sse_transport_handler = SseServerTransport(message_endpoint_path)
+        sse_transport_handler = SseServerTransport(message_endpoint_path, security_settings=security_settings)
 
     class _AlreadySentResponse(Response):
         """No-op response — SSE/StreamableHTTP transport already wrote to send."""
@@ -269,6 +298,7 @@ def main(host: str, port: int, mode: str):
             event_store=None,
             json_response=True,
             stateless=True,
+            security_settings=security_settings,
         )
 
         async def handle_streamable_http(request: Request):

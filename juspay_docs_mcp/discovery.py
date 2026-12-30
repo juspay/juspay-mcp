@@ -26,6 +26,8 @@ from typing import Optional
 
 import httpx
 
+from juspay_docs_mcp.safe_fetch import fetch_text
+
 logger = logging.getLogger(__name__)
 
 
@@ -142,9 +144,7 @@ async def fetch_root_llms_txt(client: httpx.AsyncClient) -> str:
     last_exc: Optional[Exception] = None
     for attempt in range(1, ROOT_FETCH_RETRIES + 1):
         try:
-            resp = await client.get(ROOT_LLMS_URL, timeout=HTTP_TIMEOUT)
-            resp.raise_for_status()
-            return resp.text
+            return await fetch_text(client, ROOT_LLMS_URL, timeout=HTTP_TIMEOUT)
         except (httpx.HTTPError, httpx.TimeoutException) as e:
             last_exc = e
             if attempt < ROOT_FETCH_RETRIES:
@@ -152,14 +152,14 @@ async def fetch_root_llms_txt(client: httpx.AsyncClient) -> str:
                     "Root llms.txt fetch attempt %d/%d failed: %s. Retrying in %.1fs",
                     attempt,
                     ROOT_FETCH_RETRIES,
-                    e,
+                    type(e).__name__,
                     delay,
                 )
                 await asyncio.sleep(delay)
                 delay *= 2
             else:
                 logger.error(
-                    "Root llms.txt fetch failed after %d attempts: %s", attempt, e
+                    "Root llms.txt fetch failed after %d attempts: %s", attempt, type(e).__name__
                 )
     raise RuntimeError(f"Failed to fetch {ROOT_LLMS_URL}") from last_exc
 
@@ -173,19 +173,17 @@ async def _validate_url(
 ) -> bool:
     async with semaphore:
         try:
-            resp = await client.get(url, timeout=HTTP_TIMEOUT)
-            resp.raise_for_status()
-            text = resp.text
+            text = await fetch_text(client, url, timeout=HTTP_TIMEOUT)
         except (httpx.HTTPError, httpx.TimeoutException) as e:
-            logger.warning("Validation request failed for %s: %s", url, e)
+            logger.warning("Validation request failed: %s", type(e).__name__)
             return False
 
         if len(text) < REAL_LLMS_MIN_BYTES:
-            logger.info("Dropping stub (size=%d): %s", len(text), url)
+            logger.info("Dropping stub: too small (size=%d)", len(text))
             return False
         first_line = text.split("\n", 1)[0]
         if REAL_TITLE_MARKER not in first_line:
-            logger.info("Dropping stub (title=%r): %s", first_line[:80], url)
+            logger.info("Dropping stub: unexpected title")
             return False
         return True
 
@@ -229,7 +227,7 @@ def load_snapshot() -> list[dict]:
         payload = json.loads(SNAPSHOT_PATH.read_text())
         return payload.get("sources", [])
     except (OSError, json.JSONDecodeError) as e:
-        logger.warning("Failed to load snapshot at %s: %s", SNAPSHOT_PATH, e)
+        logger.warning("Failed to load snapshot at %s: %s", SNAPSHOT_PATH, type(e).__name__)
         return []
 
 
@@ -237,7 +235,6 @@ def load_snapshot() -> list[dict]:
 
 async def _discover_async() -> list[dict]:
     async with httpx.AsyncClient(
-        follow_redirects=True,
         headers={"User-Agent": "juspay-docs-mcp"},
     ) as client:
         text = await fetch_root_llms_txt(client)
@@ -286,7 +283,7 @@ def load_dynamic_doc_sources() -> list[dict]:
         return asyncio.run(refresh_and_save())
     except Exception as e:
         logger.warning(
-            "Dynamic discovery failed: %s. Falling back to snapshot.", e
+            "Dynamic discovery failed: %s. Falling back to snapshot.", type(e).__name__
         )
         return load_snapshot_sources()
 

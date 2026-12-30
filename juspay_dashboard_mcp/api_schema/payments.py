@@ -4,9 +4,15 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0.txt
 
-from typing import Optional, Dict, Any, List, Union
+from juspay_mcp.api_schema.amount import PositiveAmount
+from typing import Optional, Dict, Any, List, Union, Annotated
 from pydantic import BaseModel, Field
 from juspay_dashboard_mcp.api_schema.headers import WithHeaders
+
+PositiveNumber = Union[
+    Annotated[int, Field(gt=0)],
+    Annotated[float, Field(gt=0, allow_inf_nan=False)],
+]
 
 
 class ListPaymentLinksV1Payload(WithHeaders):
@@ -74,7 +80,7 @@ class Options(BaseModel):
 
 
 class CreatePaymentLinkPayload(WithHeaders):
-    amount: Union[int, float] = Field(..., description="Payment amount (required)")
+    amount: PositiveNumber = Field(..., description="Payment amount (required)")
     payment_page_client_id: Optional[str] = Field(
         None, description="Client ID for payment page"
     )
@@ -160,7 +166,7 @@ class CreatePaymentLinkPayload(WithHeaders):
         default=False, description="Show only EMI options"
     )
 
-    mandate_max_amount: Optional[str] = Field(
+    mandate_max_amount: Optional[PositiveAmount] = Field(
         None, description="Maximum mandate amount"
     )
     mandate_frequency: Optional[str] = Field(None, description="Mandate frequency")
@@ -214,13 +220,13 @@ class CreatePaymentLinkPayload(WithHeaders):
 
 
 class CreateAutopayLinkPayload(WithHeaders):
-    amount: Union[int, float] = Field(
+    amount: PositiveNumber = Field(
         ..., description="One-time payment amount (required)"
     )
     payment_page_client_id: Optional[str] = Field(
         None, description="Client ID for payment page"
     )
-    mandate_max_amount: str = Field(
+    mandate_max_amount: PositiveAmount = Field(
         ..., description="Max mandate amount for future payments (required)"
     )
     mandate_start_date: str = Field(..., description="Mandate creation date (required)")

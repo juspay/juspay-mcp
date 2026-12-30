@@ -6,6 +6,7 @@
 
 from pydantic import Field
 from typing import Optional, Literal
+from juspay_mcp.api_schema.amount import PositiveAmount
 from juspay_mcp.api_schema.routing import WithRoutingId
 
 
@@ -34,7 +35,7 @@ class JuspayOrderFulfillmentPayload(WithRoutingId):
 
 class JuspayCreateOrderPayload(WithRoutingId):
     order_id: str = Field(..., description="Unique identifier for the order (max 21 alphanumeric chars).")
-    amount: str = Field(..., description="The order amount (e.g., '100.00').")
+    amount: PositiveAmount = Field(..., description="The order amount (e.g., '100.00').")
     currency: str = Field(..., description="Currency code (e.g., 'INR').")
     customer_id: str = Field(..., description="Merchant's identifier for the customer.")
     customer_email: str = Field(..., description="Customer's email address.")
@@ -77,7 +78,7 @@ class JuspayCreateOrderPayload(WithRoutingId):
 
 class JuspayUpdateOrderPayload(WithRoutingId):
     order_id: str = Field(..., description="Juspay order ID to update.")
-    amount: Optional[str] = Field(None, description="Updated order amount (e.g., '90.00').")
+    amount: Optional[PositiveAmount] = Field(None, description="Updated order amount (e.g., '90.00').")
     currency: Optional[str] = Field(None, description="Updated currency code.")
 
     class Config:

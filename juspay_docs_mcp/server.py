@@ -28,55 +28,14 @@ from pydantic import Field
 from juspay_docs_mcp.discovery import load_snapshot_sources
 from juspay_docs_mcp.genius import ask_genius
 from juspay_docs_mcp.instructions import INSTRUCTIONS
+from juspay_docs_mcp.safe_fetch import (
+    ALLOWED_DOMAINS_DISPLAY as _ALLOWED_DOMAINS_DISPLAY,
+    FetchError,
+    fetch_text,
+    url_allowed as _url_allowed,
+)
 
 logger = logging.getLogger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# Static domain allowlist
-# ---------------------------------------------------------------------------
-
-_ALLOWED_SUFFIXES = (".juspay.io", ".juspay.in")
-_ALLOWED_EXACT = frozenset({"juspay.io", "juspay.in", "dth95m2xtyv8v.cloudfront.net"})
-_ALLOWED_SCHEMES = frozenset({"https"})
-_ALLOWED_DOMAINS_DISPLAY = "*.juspay.io, *.juspay.in, dth95m2xtyv8v.cloudfront.net"
-
-
-def _url_allowed(url: str) -> bool:
-    parsed = urlparse(url)
-    if parsed.scheme not in _ALLOWED_SCHEMES:
-        return False
-    if parsed.username is not None or parsed.password is not None:
-        return False
-    # hostname is lowercased and strips the port.
-    host = parsed.hostname or ""
-    if host in _ALLOWED_EXACT:
-        return True
-    return any(host.endswith(s) for s in _ALLOWED_SUFFIXES)
-
-
-async def _resolves_to_public_ip(url: str) -> bool:
-    """True only if every address the host resolves to is a public IP.
-
-    Blocks loopback, private, link-local (e.g. 169.254.169.254 cloud metadata),
-    multicast, reserved and unspecified addresses.
-    """
-    parsed = urlparse(url)
-    host = parsed.hostname
-    if not host:
-        return False
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    try:
-        infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except OSError:
-        return False
-    if not infos:
-        return False
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        if not ip.is_global:
-            return False
-    return True
 
 
 # ----------------------------------------------------------------------------
@@ -165,22 +124,11 @@ _MAX_REDIRECTS = 5
 
 
 async def _fetch(url: str) -> str:
-    """Fetch URL and return the raw response text.
-
-    The URL and every redirect target must be on the allowed domains and
-    resolve to public IP addresses only.
-    """
+    """Fetch URL and return the raw response text (see safe_fetch for the rules)."""
     try:
-        for _ in range(_MAX_REDIRECTS + 1):
-            if not _url_allowed(url) or not await _resolves_to_public_ip(url):
-                return "Error: URL not allowed."
-            response = await _HTTPX.get(url)
-            if response.is_redirect and response.headers.get("location"):
-                url = urljoin(url, response.headers["location"])
-                continue
-            response.raise_for_status()
-            return response.text
-        return "Error: too many redirects."
+        return await fetch_text(_HTTPX, url)
+    except FetchError as e:
+        return f"Error: {e}"
     except (httpx.HTTPStatusError, httpx.RequestError) as e:
         return f"Encountered an HTTP error: {e}"
 

@@ -32,6 +32,8 @@ from urllib.parse import quote
 
 import httpx
 
+from juspay_docs_mcp.safe_fetch import iter_lines, open_allowed
+
 logger = logging.getLogger(__name__)
 
 # Public docs assistant endpoint (no auth required).
@@ -122,10 +124,9 @@ async def ask_genius(query: str, path: str = DEFAULT_PATH) -> dict:
         cur_event = None
         data_buf = []
 
-    async with httpx.AsyncClient(timeout=_TIMEOUT, follow_redirects=True) as client:
-        async with client.stream("GET", url, headers=_HEADERS) as resp:
-            resp.raise_for_status()
-            async for line in resp.aiter_lines():
+    async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+        async with open_allowed(client, url, headers=_HEADERS) as resp:
+            async for line in iter_lines(resp):
                 if line == "":  # blank line terminates the current event
                     ending = cur_event == "e"
                     dispatch()

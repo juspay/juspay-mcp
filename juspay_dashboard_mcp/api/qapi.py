@@ -235,8 +235,8 @@ async def q_api(payload: dict, meta_info: dict = None) -> QApiResponse:
         }
 
     logging.info(
-        "QAPI Tool Input: domain=%s metric=%s has_interval=%s has_dimensions=%s has_filters=%s has_sort=%s",
-        str(domain)[:50], str(metric)[:50], bool(interval), bool(dimensions), bool(filters), bool(sortedOn),
+        "QAPI Tool Input: has_domain=%s has_metric=%s has_interval=%s has_dimensions=%s has_filters=%s has_sort=%s",
+        bool(domain), bool(metric), bool(interval), bool(dimensions), bool(filters), bool(sortedOn),
     )
     # Construct the payload using the QApiPayload model with proper types
     q_api_payload = QApiPayload(

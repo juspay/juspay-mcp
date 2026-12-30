@@ -161,7 +161,7 @@ def verify_token_host(data: dict, juspay_creds: dict | None) -> None:
     if not actual_host:
         raise Exception("Invalid host.")
     if actual_host != expected_host:
-        logger.warning("Host mismatch: token resolved to '%s', expected '%s'.", actual_host, expected_host)
+        logger.warning("Host mismatch: token resolved to a different host than expected.")
         raise Exception("Invalid host.")
 
 
@@ -307,7 +307,7 @@ async def get_juspay_host_from_api(token: str = None, headers: dict = None, meta
                 if not data.get("merchantId"):
                     raise Exception("Unknown merchantId.")
                 set_token_merchant_id(data.get("merchantId"))
-                logger.info(f"Static token validated via authorize, returning {base_url}")
+                logger.info("Static token validated via authorize")
                 return base_url
         else:
             # Other tokens: regular token validation endpoint
@@ -335,7 +335,7 @@ async def get_juspay_host_from_api(token: str = None, headers: dict = None, meta
                     raise Exception("validHost not found in Juspay token validation response.")
                 if not valid_host.startswith("http"):
                     valid_host = f"https://{valid_host}"
-                logger.info(f"Using valid host: {valid_host}")
+                logger.info("Using the valid host returned for the token")
                 return valid_host
     except Exception as e:
         logger.error(f"Token validation failed: {safe_exc(e)}")

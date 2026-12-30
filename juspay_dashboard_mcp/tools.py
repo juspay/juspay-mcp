@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 app = Server("juspay-dashboard")
 
 from contextvars import ContextVar
-from juspay_mcp.log_safe import safe_exc, safe_tool_error
+from juspay_mcp.log_safe import safe_exc, safe_tool_error, safe_validation_error
 juspay_request_credentials: ContextVar[dict | None] = ContextVar('juspay_request_credentials', default=None)
 
 def set_juspay_request_credentials(credentials):
@@ -830,7 +830,9 @@ async def list_my_tools() -> list[types.Tool]:
 
 @app.call_tool()
 async def handle_tool_calls(name: str, arguments: dict) -> list[types.TextContent]:
-    logger.info("Tool called: %s", name)
+    # The name is caller-supplied, so only registered tool names are logged.
+    log_name = next((t["name"] for t in AVAILABLE_TOOLS if t["name"] == name), "unknown")
+    logger.info("Tool called: %s", log_name)
     set_token_merchant_id(None)
     try:
         tool_entry = next((t for t in AVAILABLE_TOOLS if t["name"] == name), None)
@@ -853,7 +855,7 @@ async def handle_tool_calls(name: str, arguments: dict) -> list[types.TextConten
                 payload = model_cls(**arguments)
                 payload_dict = payload.dict(exclude_none=True)
             except Exception as e:
-                raise ValueError(f"Validation error: {str(e)}")
+                raise ValueError(f"Validation error: {safe_validation_error(e)}")
         else:
             payload_dict = arguments
 

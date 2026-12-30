@@ -17,7 +17,7 @@ from juspay_ai_studio_mcp.api import *
 import juspay_ai_studio_mcp.api_schema as api_schema
 import juspay_ai_studio_mcp.utils as util
 from juspay_mcp.tool_annotations import apply_annotations
-from juspay_mcp.log_safe import safe_exc, safe_tool_error
+from juspay_mcp.log_safe import safe_exc, safe_tool_error, safe_validation_error
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +176,7 @@ async def handle_tool_calls(name: str, arguments: dict) -> list[types.TextConten
                 payload = model_cls(**arguments)
                 payload_dict = payload.model_dump(exclude_none=True, by_alias=True)
             except Exception as e:
-                raise ValueError(f"Validation error: {str(e)}")
+                raise ValueError(f"Validation error: {safe_validation_error(e)}")
         else:
             payload_dict = arguments
 

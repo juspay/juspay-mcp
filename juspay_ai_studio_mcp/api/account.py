@@ -24,7 +24,6 @@ def _token_from_credentials(juspay_creds: dict | None) -> str | None:
     return (
         juspay_creds.get("ai_studio_token")
         or juspay_creds.get("dashboard_token")
-        or juspay_creds.get("api_key")
     )
 
 
