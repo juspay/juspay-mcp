@@ -151,7 +151,7 @@ async def _get_domain_dimensions(domain: str, meta_info: dict = None) -> list | 
             dimensions = info.get("dimension", [])
             filter_fields = info.get("filter", [])
     except Exception as e:
-        logger.error(f"schema signature check: failed to load info for domain={domain}: {safe_exc(e)}")
+        logger.error(f"schema signature check: failed to load domain info: {safe_exc(e)}")
         return None
     _cache_dimensions(key, dimensions, filter_fields)
     return dimensions
@@ -264,7 +264,7 @@ async def qapi_info(payload: dict, meta_info: dict = None) -> dict:
             filters = raw.get("filter", [])
         _cache_dimensions(_schema_cache_key(headers, domain), dimensions, filters)
     except Exception as e:
-        logger.error(f"qapi_info: API call failed for domain={domain}: {safe_exc(e)}")
+        logger.error(f"qapi_info: API call failed: {safe_exc(e)}")
 
     metrics = DOMAIN_METRICS.get(domain, [])
     schema_signature = generate_schema_signature(domain, dimensions, metrics)
@@ -320,7 +320,7 @@ async def qapi_field_value_discovery(payload: dict, meta_info: dict = None) -> d
             raw = resp.json()
             info_fields = set(raw.get("dimension", [])) | set(raw.get("filter", []))
     except Exception as e:
-        logger.error(f"qapi_field_value_discovery: failed to fetch info for domain={domain}: {safe_exc(e)}")
+        logger.error(f"qapi_field_value_discovery: failed to fetch domain info: {safe_exc(e)}")
 
     valid_metrics = set(DOMAIN_METRICS.get(domain, []))
     ts_col = DOMAIN_TIMESTAMP_COLUMNS.get(domain, DOMAIN_TIMESTAMP_COLUMNS["default"])
@@ -395,7 +395,7 @@ async def qapi_field_value_discovery(payload: dict, meta_info: dict = None) -> d
                 },
             }
             fv_url = f"{JUSPAY_BASE_URL}/api/q/query?api=filters"
-            logger.info(f"[field_value_discovery] POST {fv_url} for dimension={dimension}")
+            logger.info("[field_value_discovery] fetching dimension values")
             async with httpx.AsyncClient(timeout=30.0) as client:
                 resp = await client.post(
                     fv_url,
@@ -423,7 +423,7 @@ async def qapi_field_value_discovery(payload: dict, meta_info: dict = None) -> d
                     except json.JSONDecodeError:
                         continue
         except Exception as e:
-            logger.error(f"qapi_field_value_discovery: failed to fetch values for {dimension}: {safe_exc(e)}")
+            logger.error(f"qapi_field_value_discovery: failed to fetch dimension values: {safe_exc(e)}")
 
         if not candidates:
             dim_results = [[] for _ in (queries or [None])]

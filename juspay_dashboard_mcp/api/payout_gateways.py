@@ -210,5 +210,5 @@ async def get_payout_balance(payload: dict, meta_info: dict = None) -> dict:
     isForce = payload.get("isForce")
     host = await get_juspay_host_from_api(meta_info=meta_info)
     additional_headers = make_payout_additional_headers(meta_info)
-    api_url = f"{host}/api/payout/batch/dashboard/v1/getways/balance?force={isForce}"
+    api_url = f"{host}/api/payout/batch/dashboard/v1/getways/balance?force={quote(str(isForce), safe='')}"
     return await call(api_url, additional_headers=additional_headers, meta_info=meta_info)

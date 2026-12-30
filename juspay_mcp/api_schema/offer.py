@@ -6,11 +6,12 @@
 
 from typing import List, Optional
 from pydantic import BaseModel, Field
+from juspay_mcp.api_schema.amount import PositiveAmount
 from juspay_mcp.api_schema.routing import WithRoutingId
 
 class OrderInfo(BaseModel):
     order_id: str = Field(..., description="Unique identifier for the order.")
-    amount: str = Field(..., description="Order amount as a string (e.g., '12000').")
+    amount: PositiveAmount = Field(..., description="Order amount as a string (e.g., '12000').")
     currency: str = Field(..., description="Currency code (e.g., 'INR').")
 
 

@@ -53,10 +53,14 @@ async def list_configured_gateways(payload: dict, meta_info: dict = None) -> dic
     host = await get_juspay_host_from_api(meta_info=meta_info)
     
     
-    resolve_merchant_id(payload.get("merchantId"), "You are not authorized to access gateway list for this merchantId")
+    merchant_id = resolve_merchant_id(payload.get("merchantId"), "You are not authorized to access gateway list for this merchantId")
     
     # Build request data
     request_data = dict(payload)
+    if merchant_id:
+        request_data["merchantId"] = merchant_id
+    else:
+        request_data.pop("merchantId", None)
     
     api_url = f"{host}/api/ec/v1/gateway/list"
 

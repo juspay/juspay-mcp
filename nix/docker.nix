@@ -7,6 +7,7 @@
         name = "juspay-mcp";
         tag = "latest";
         config = {
+          User = "65534:65534";
           Env = [
             "PYTHONUNBUFFERED=1"
           ];

@@ -4,6 +4,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0.txt
 
+from juspay_mcp.api_schema.amount import PositiveAmount
 from pydantic import BaseModel, Field
 from typing import Optional, Literal
 
@@ -28,7 +29,7 @@ class JuspaySessionPreflightPayload(BaseModel):
 
     # --- Fields mirrored from JuspaySessionPayload ---
     order_id: Optional[str] = Field(None, description="Unique Identifier for the order (Max 21 Alphanumeric).")
-    amount: Optional[str] = Field(None, description="Amount customer has to pay (e.g., '1.00').")
+    amount: Optional[PositiveAmount] = Field(None, description="Amount customer has to pay (e.g., '1.00').")
     customer_id: Optional[str] = Field(None, description="Unique merchant identifier for the customer.")
     customer_email: Optional[str] = Field(None, description="Customer's email address.")
     customer_phone: Optional[str] = Field(None, description="Customer's mobile number.")

@@ -4,6 +4,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0.txt
 
+from juspay_mcp.api_schema.amount import PositiveAmount
 from pydantic import Field
 from typing import Optional
 from juspay_mcp.api_schema.routing import WithRoutingId
@@ -11,7 +12,7 @@ from juspay_mcp.api_schema.routing import WithRoutingId
 
 class JuspayCreateTxnPayload(WithRoutingId):
     order_order_id: str = Field(..., alias="order.order_id", description="Unique identifier for the order (max 21 alphanumeric chars).")
-    order_amount: str = Field(..., alias="order.amount", description="The order amount (e.g., '100.00').")
+    order_amount: PositiveAmount = Field(..., alias="order.amount", description="The order amount (e.g., '100.00').")
     order_currency: str = Field(..., alias="order.currency", description="Currency code (e.g., 'INR').")
     order_customer_id: str = Field(..., alias="order.customer_id", description="Merchant's identifier for the customer.")
     order_customer_email: Optional[str] = Field(None, alias="order.customer_email", description="Customer's email address.")
@@ -36,7 +37,7 @@ class JuspayCreateTxnPayload(WithRoutingId):
 
 class JuspayCreateMotoTxnPayload(WithRoutingId):
     order_order_id: str = Field(..., alias="order.order_id", description="Unique identifier for the order.")
-    order_amount: str = Field(..., alias="order.amount", description="The order amount (e.g., '100.00').")
+    order_amount: PositiveAmount = Field(..., alias="order.amount", description="The order amount (e.g., '100.00').")
     order_currency: str = Field(..., alias="order.currency", description="Currency code (e.g., 'INR').")
     order_customer_id: str = Field(..., alias="order.customer_id", description="Merchant's identifier for the customer.")
     order_return_url: str = Field(..., alias="order.return_url", description="URL to redirect after payment.")

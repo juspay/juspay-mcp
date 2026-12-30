@@ -150,6 +150,19 @@ JUSPAY_ENV="sandbox"
 INCLUDE_RESPONSE_SCHEMA="false"
 ```
 
+### Host and Origin checks (network deployments)
+
+When the server is reachable over a network, set the host names clients use to
+reach it, so requests for any other `Host` are refused (DNS rebinding protection):
+
+```bash
+JUSPAY_MCP_ALLOWED_HOSTS="mcp.example.com,mcp.example.com:*"
+# Only needed for browser-based clients, which send an Origin header
+JUSPAY_MCP_ALLOWED_ORIGINS="https://app.example.com"
+```
+
+The checks are off when `JUSPAY_MCP_ALLOWED_HOSTS` is unset.
+
 ## Available Tools
 
 ### Order Management
