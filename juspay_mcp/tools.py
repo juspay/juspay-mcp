@@ -66,7 +66,7 @@ Key features:
 - Returns order status and comprehensive order details in encrypted format.
 - Provides payment method details (card, UPI, netbanking, wallet information).
 - Includes transaction details (txn_id, gateway information, amounts).
-- Shows refund information if applicable.
+- For a refund, match `refunds[].unique_request_id` to the original request and read its `status`. A missing match leaves the outcome unknown.
 - Includes payment gateway response details.
 - Supports optional query parameter to receive complete gateway response.
 
@@ -77,7 +77,11 @@ Use this tool to check the current status of an order, verify payment completion
     ),
     util.make_api_config(
         name="create_refund_juspay",
-        description="Initiates a refund for a specific Juspay order using its `order_id`.",
+        description=(
+            "Initiates a refund using `order_id`. If the call times out, check "
+            "`order_status_api_juspay` for the original `unique_request_id` "
+            "before considering another refund."
+        ),
         model=api_schema.refund.JuspayRefundPayload,
         handler=refund.create_refund_juspay,
         response_schema=response_schema.refund_creation_response_schema,
@@ -120,7 +124,11 @@ Use this tool to retrieve customer profile information, verify customer details,
     ),
     util.make_api_config(
         name="create_txn_refund_juspay",
-        description="Initiates a refund based on transaction ID (instead of order ID).",
+        description=(
+            "Initiates a refund using `txn_id`. If the call times out, use "
+            "`order_status_api_juspay` with the associated `order_id` to check "
+            "the original `unique_request_id` before considering another refund."
+        ),
         model=api_schema.refund.JuspayTxnRefundPayload,
         handler=refund.create_txn_refund_juspay,
         response_schema=response_schema.txn_refund_response_schema,
