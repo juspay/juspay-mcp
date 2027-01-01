@@ -181,6 +181,19 @@ INCLUDE_RESPONSE_SCHEMA="false"
 | `create_refund_juspay` | Initiates a refund for a specific order using the `order_id`. Supports full and partial refunds. |
 | `create_txn_refund_juspay` | Initiates a refund based on transaction ID instead of order ID. Useful when multiple transactions exist for an order. |
 
+#### Checking a refund after a timeout
+
+Keep the original `unique_request_id` and the associated `order_id`, including
+for a transaction-based refund. If the create call times out, use
+`order_status_api_juspay` with that order ID and look for the matching
+`unique_request_id` in `refunds`.
+
+For example, two partial refunds of 50.00 can belong to one order. If
+`refundA` succeeded and `refundB` is pending, the order's `amount_refunded`
+alone cannot tell you which request succeeded. Report the status of the
+matching entry. If it is missing, the outcome is still unknown. Do not
+submit a new refund based on the timeout alone.
+
 ### Customer Management
 
 | Tool Name | Description |
